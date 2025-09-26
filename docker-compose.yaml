@@ -1,0 +1,175 @@
+version: "3"
+services:
+  db:
+    container_name: sgatdb
+    image: postgres:14-alpine
+    command: |
+      postgres 
+      -c wal_level=replica 
+      -c hot_standby=on 
+      -c max_wal_senders=10 
+      -c max_replication_slots=10 
+      -c hot_standby_feedback=on
+      -c log_statement=all
+    environment:
+      POSTGRES_PASSWORD: sgat
+      POSTGRES_USER: postgres
+      POSTGRES_DB: sgat-db
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256\nhost replication all 0.0.0.0/0 md5"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - sgat_pg:/var/lib/postgresql/data
+      - ./infra/postgres/00_init.sql:/docker-entrypoint-initdb.d/00_init.sql
+    networks:
+      - sgat_net
+    ports:
+      - 5436:5432
+    restart: always
+    healthcheck:
+      test:
+        [
+        "CMD",
+        "pg_isready",
+        "-U",
+        "postgres",
+        "-h",
+        "localhost"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  
+  replicadb:
+    container_name: sgatdb_replica
+    image: postgres:14-alpine
+    environment:
+      PGUSER: replicator
+      PGPASSWORD: replicator_password
+    command: |
+      bash -c "
+        until rm -rf /var/lib/postgresql/data/* && pg_basebackup --pgdata=/var/lib/postgresql/data -R --slot=replication_slot --host=db --port=5432
+        do
+        echo 'Waiting for primary to connect...'
+        sleep 1s
+        done
+        echo 'Backup done, starting replica...'
+        chown -R postgres:postgres /var/lib/postgresql/data
+        chmod 0700 /var/lib/postgresql/data
+        gosu postgres postgres
+      "
+    volumes:
+      - sgat_pg_replica:/var/lib/postgresql/data
+    networks:
+      - sgat_net
+    ports:
+      - 5432:5432
+    restart: always
+    depends_on:
+      - db
+  
+  rabbitmq:
+    image: rabbitmq:4.0-management
+    ports:
+      - "15673:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infra/rabbitmq/config/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+    networks:
+      - sgat_net
+    restart: unless-stopped
+  
+  redisstack:
+    image: redis/redis-stack:7.4.0-v0
+    volumes:
+      - sgat_redis:/data
+    networks:
+      - sgat_net
+    ports:
+      - "9008:6379"
+      - "9009:8001"
+    restart: unless-stopped
+
+  kong:
+    image: kong:3.8.0
+    volumes: 
+      - ./infra/kong/config:/usr/local/kong/declarative
+      - ./infra/kong/plugins:/usr/local/custom/kong/plugins:rw
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/declarative/kong.json
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_LOG_LEVEL: debug
+      KONG_PLUGINS: bundled,custom-auth
+      KONG_LUA_PACKAGE_PATH: /usr/local/custom/?.lua;;
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001, 0.0.0.0:8444 ssl"
+    ports:
+      - "24904:8000"
+      - "127.0.0.1:24905:8001"
+      - "24906:8443"
+      - "127.0.0.1:24907:8444"
+    networks:
+      - sgat_net
+    restart: always
+
+  auth:
+    depends_on:
+      - rabbitmq
+      - db
+      - redisstack
+    container_name: auth
+    image: sgat-auth:latest
+    restart: always
+    networks:
+      - sgat_net
+    ports:
+      - 3000:3000
+    environment:
+      RMQ_URI: amqp://rabbitmq:5672
+      DATABASE_URL: postgresql://postgres:sgat@db:5432/sgat-db?schema=auth
+      REDIS_HOST: redisstack
+      REDIS_PORT: 6379
+      CACHE_TTL: 3600
+      REDIS_USERNAME:
+      REDIS_PASSWORD:
+      JWT_SECRET: sgat
+      JWT_TOKEN_EXPIRES_IN: 24h
+      SESSION_SECRET: YW5hZ2VtLXNlc3Npb24tc2VjcmV0Cg==
+      THROTTLE_TTL: 60000
+      THROTTLE_LIMIT: 10
+      OTP_EXPIRES_IN: 5m
+      PASSWORD_RESET_TOKEN_IDENTIFIER: PMRbXY1dMEd1B_a5
+      REPLACEMENT: "-"
+      OPEN_API_USERNAME: sgat
+      OPEN_API_PASSWORD: sgat
+      BOMBOO_EMAIL_API_URL: https://api.bomboo.io/v0.2.4/mails
+      BOMBOO_SMS_API_URL: https://api.bomboo.io/v0.2.3/sms
+      BOMBOO_API_KEY: d2e624492183b376741310bada945d32e63c29f1053ba7e4b88615ebf34e7ab2cb5a46b2
+      BOMBOO_WEBHOOK_SECRET: e-I503LeHrjEpTP2QY3dcCIyjW-5rRI2-StMLSrZLvXzCFp_sr3mPA
+
+  core:
+    depends_on:
+      - rabbitmq
+      - db
+      - redisstack
+    container_name: core
+    image: sgat-core:latest
+    restart: always
+    networks:
+      - sgat_net
+    ports:
+      - 3001:3000
+    environment:
+      RMQ_URI: amqp://rabbitmq:5672
+      DATABASE_URL: postgresql://postgres:sgat@db:5432/sgat-db?schema=auth
+
+volumes:
+  sgat_redis:
+  sgat_pg:
+  sgat_pg_replica:
+  rabbitmq_data:
+
+networks:
+  sgat_net:

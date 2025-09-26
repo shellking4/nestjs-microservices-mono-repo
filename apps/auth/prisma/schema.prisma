@@ -1,0 +1,212 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum UserStatus {
+  ENABLED
+  DISABLED
+  PENDING
+}
+
+enum ModuleKey {
+  DASBOARD_MANAGEMENT            @map("dashboard_management")
+  DEMAND_MANAGEMENT              @map("demand_management")
+  USER_MANAGEMENT                @map("user_management")
+  ROLE_AND_PERMISSION_MANAGEMENT @map("role_and_permission_management")
+  ACTIVITY_LOG_MANAGEMENT        @map("activity_log_management")
+  REPORT_MANAGEMENT              @map("report_management")
+  SETTING_AND_KV_PAIR_MANAGEMENT @map("settings_and_kv_pairs_management")
+  NOTIFICATION_MANAGEMENT        @map("notification_management")
+  TRANSACTION_MANAGEMENT         @map("transaction_management")
+}
+
+enum ModuleName {
+  DASBOARD_MANAGEMENT            @map("Tableau de bord")
+  DEMAND_MANAGEMENT              @map("Gestion des demandes")
+  USER_MANAGEMENT                @map("Gestion des utilisateurs")
+  ROLE_AND_PERMISSION_MANAGEMENT @map("Gestion des rôle et permissions")
+  ACTIVITY_LOG_MANAGEMENT        @map("Journal des activités")
+  REPORT_MANAGEMENT              @map("Gestion des rapports")
+  SETTING_AND_KV_PAIR_MANAGEMENT @map("Paramètres")
+  NOTIFICATION_MANAGEMENT        @map("Notifications")
+  TRANSACTION_MANAGEMENT         @map("Gestion des transactions")
+}
+
+model User {
+  id                          String          @id @default(uuid()) @db.Uuid
+  activeDirectoryId           String?
+  createdAt                   DateTime        @default(now()) @db.Timestamp(6)
+  createdBy                   String?         @db.Uuid
+  updatedAt                   DateTime?       @default(now()) @db.Timestamp(6)
+  updatedBy                   String?         @db.Uuid
+  deletedAt                   DateTime?       @db.Timestamp(6)
+  deletedBy                   String?         @db.Uuid
+  archivedAt                  DateTime?       @db.Timestamp(6)
+  archivedBy                  String?         @db.Uuid
+  deleted                     Boolean         @default(false)
+  email                       String?         @unique
+  phoneNumber                 String?         @unique
+  passwordChangedOnFirstLogin DateTime?
+  profilePicture              String?
+  lastLogin                   String?
+  npi                         String?         
+  password                    String?
+  firstName                   String?
+  lastName                    String?
+  gender                      Gender?
+  status                      UserStatus      @default(PENDING)
+  active                      Boolean         @default(false)
+  roleId                      String          @db.Uuid
+  role                        Role            @relation(fields: [roleId], references: [id])
+  passwordResets              PasswordReset[]
+  jwtTokens                   JwtToken[]
+  otpCodes                    OtpCode[]
+
+  activityLogs ActivityLog[]
+
+  notificationsCount Int @default(0)
+}
+
+model Role {
+  id           String        @id @default(uuid()) @db.Uuid
+  createdAt    DateTime      @default(now()) @db.Timestamp(6)
+  createdBy    String?       @db.Uuid
+  updatedAt    DateTime?     @default(now()) @db.Timestamp(6)
+  updatedBy    String?       @db.Uuid
+  deletedAt    DateTime?     @db.Timestamp(6)
+  deletedBy    String?       @db.Uuid
+  archivedAt   DateTime?     @db.Timestamp(6)
+  archivedBy   String?       @db.Uuid
+  deleted      Boolean       @default(false)
+  key          String?       @unique
+  moduleKey    ModuleKey?
+  moduleName   ModuleName?
+  name         String
+  description  String?       @db.Text
+  accessLevels AccessLevel[]
+  users        User[]
+  internal     Boolean       @default(false)
+}
+
+model AccessLevel {
+  id               String    @id @default(uuid()) @db.Uuid
+  createdAt        DateTime  @default(now()) @db.Timestamp(6)
+  createdBy        String?   @db.Uuid
+  updatedAt        DateTime? @default(now()) @db.Timestamp(6)
+  updatedBy        String?   @db.Uuid
+  deletedAt        DateTime? @db.Timestamp(6)
+  deletedBy        String?   @db.Uuid
+  archivedAt       DateTime? @db.Timestamp(6)
+  archivedBy       String?   @db.Uuid
+  deleted          Boolean   @default(false)
+  name             String
+  key              String?   @unique
+  moduleKey    ModuleKey?
+  moduleName   ModuleName?
+  description      String?   @db.Text
+  appRoute         String?
+  menuIconClass    String?
+  allowedAppRoutes Json?
+  allowedApiRoutes Json?
+  entities         Json?
+  allowedActions   Json?
+  roles             Role[]
+  internal         Boolean   @default(false)
+}
+
+model PasswordReset {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamp(6)
+  createdBy  String?   @db.Uuid
+  updatedAt  DateTime? @default(now()) @db.Timestamp(6)
+  updatedBy  String?   @db.Uuid
+  deletedAt  DateTime? @db.Timestamp(6)
+  deletedBy  String?   @db.Uuid
+  archivedAt DateTime? @db.Timestamp(6)
+  archivedBy String?   @db.Uuid
+  deleted    Boolean   @default(false)
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  token      String
+  expiryDate DateTime
+  expired    Boolean   @default(false)
+}
+
+model JwtToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  createdBy     String?   @db.Uuid
+  updatedAt     DateTime? @default(now()) @db.Timestamp(6)
+  updatedBy     String?   @db.Uuid
+  deletedAt     DateTime? @db.Timestamp(6)
+  deletedBy     String?   @db.Uuid
+  archivedAt    DateTime? @db.Timestamp(6)
+  archivedBy    String?   @db.Uuid
+  deleted       Boolean   @default(false)
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id])
+  token         String
+  invalidatedAt DateTime? @db.Timestamp(6)
+}
+
+model OtpCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamp(6)
+  createdBy  String?   @db.Uuid
+  updatedAt  DateTime? @default(now()) @db.Timestamp(6)
+  updatedBy  String?   @db.Uuid
+  deletedAt  DateTime? @db.Timestamp(6)
+  deletedBy  String?   @db.Uuid
+  archivedAt DateTime? @db.Timestamp(6)
+  archivedBy String?   @db.Uuid
+  deleted    Boolean   @default(false)
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  value      String
+  expiryDate DateTime  @db.Timestamp(6)
+  expired    Boolean   @default(false)
+}
+
+model ActivityLog {
+  id                    String   @id @default(uuid())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  controllerPath        String
+  logLevel              String?
+  controller            String?
+  handler               String?
+  status                String?
+  httpStatus            String?
+  httpMethod            String?
+  userAgent             String?
+  userIp                String?
+  remoteIp              String?
+  domain                String?
+  entityName            String
+  action                String
+  actionType            String
+  detail                String
+  additionalInfo        String?
+  additionalContextData Json?
+  username              String?
+  userId                String? @db.Uuid
+  user       User?      @relation(fields: [userId], references: [id])
+  service               String?
+}

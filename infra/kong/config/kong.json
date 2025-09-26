@@ -1,0 +1,319 @@
+{
+  "_format_version": "2.1",
+  "_transform": true,
+  "plugins": [
+    {
+      "name": "cors",
+      "protocols": [
+        "http",
+        "https"
+      ],
+      "enabled": true,
+      "config": {
+        "origins": [
+          "*"
+        ],
+        "methods": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE",
+          "OPTIONS",
+          "HEAD"
+        ],
+        "headers": [
+          "Accept",
+          "Content-Length",
+          "Content-Type",
+          "Authorization"
+        ],
+        "credentials": true,
+        "max_age": 3600,
+        "preflight_continue": false
+      }
+    },
+    {
+      "name": "response-transformer",
+      "config": {
+        "add": {
+          "headers": [
+            "Content-Security-Policy: default-src 'self'",
+            "Cross-Origin-Opener-Policy: same-origin",
+            "Cross-Origin-Resource-Policy: same-origin",
+            "Origin-Agent-Cluster: ?1",
+            "Referrer-Policy: no-referrer",
+            "Strict-Transport-Security: max-age=15552000; includeSubDomains",
+            "X-Content-Type-Options: nosniff",
+            "X-DNS-Prefetch-Control: off",
+            "X-Download-Options: noopen",
+            "X-Frame-Options: SAMEORIGIN",
+            "X-Permitted-Cross-Domain-Policies: none",
+            "X-XSS-Protection: 0",
+            "Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate",
+            "Pragma: no-cache",
+            "Expires: 0",
+            "Surrogate-Control: no-store",
+            "Permissions-Policy: geolocation=(self), microphone=(), camera=(), fullscreen=(self), payment=()"
+          ]
+        },
+        "remove": {
+          "headers": [
+            "X-Powered-By"
+          ]
+        }
+      }
+    }
+  ],
+  "services": [
+    {
+      "name": "core",
+      "url": "http://core:3001",
+      "routes": [
+        {
+          "name": "core",
+          "strip_path": false,
+          "paths": [
+            "/"
+          ]
+        },
+        {
+          "name": "corev1",
+          "strip_path": false,
+          "paths": [
+            "/v1"
+          ],
+          "plugins": [
+            {
+              "name": "custom-auth",
+              "config": {
+                "validation_endpoint": "http://user-manager:3010/auth/validate-iam-policies",
+                "token_header": "Authorization",
+                "ssl_verify": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "core-swagger-docs",
+          "strip_path": false,
+          "paths": [
+            "/v1/docs/swagger"
+          ]
+        },
+        {
+          "name": "core-redoc-docs",
+          "strip_path": false,
+          "paths": [
+            "/v1/docs/redoc"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "uploads-access",
+      "url": "http://core:3001/uploads",
+      "routes": [
+        {
+          "name": "uploads-access",
+          "strip_path": true,
+          "paths": [
+            "/uploads/"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exports-access",
+      "url": "http://core:3001/exports",
+      "routes": [
+        {
+          "name": "exports-access",
+          "strip_path": true,
+          "paths": [
+            "/exports/"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pdfs-access",
+      "url": "http://core:3001/pdfs",
+      "routes": [
+        {
+          "name": "pdfs-access",
+          "strip_path": true,
+          "paths": [
+            "/pdfs/"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "static-access",
+      "url": "http://core:3001/static",
+      "routes": [
+        {
+          "name": "static-access",
+          "strip_path": true,
+          "paths": [
+            "/static/"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "object-store",
+      "url": "http://minio:9000",
+      "routes": [
+        {
+          "name": "object-store",
+          "strip_path": true,
+          "paths": [
+            "/v1/object-store"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file-upload",
+      "url": "http://file-processor:3005/file-upload/minio/single",
+      "routes": [
+        {
+          "name": "file-upload",
+          "strip_path": true,
+          "paths": [
+            "/v1/file-upload/single"
+          ],
+          "plugins": [
+            {
+              "name": "custom-auth",
+              "config": {
+                "validation_endpoint": "http://user-manager:3010/auth/validate-iam-policies",
+                "token_header": "Authorization",
+                "ssl_verify": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "file-download",
+      "url": "http://file-processor:3005/file-upload/download",
+      "routes": [
+        {
+          "name": "file-download",
+          "strip_path": true,
+          "paths": [
+            "/v1/download"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mercure-realtime-event-gateway",
+      "url": "http://mercure:80",
+      "routes": [
+        {
+          "name": "mercure-realtime-event-gateway",
+          "strip_path": true,
+          "paths": [
+            "/v1/events/mercure"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "user-manager",
+      "url": "http://user-manager:3010/users",
+      "routes": [
+        {
+          "name": "user-manager",
+          "strip_path": true,
+          "paths": [
+            "/v1/users"
+          ],
+          "plugins": [
+            {
+              "name": "custom-auth",
+              "config": {
+                "validation_endpoint": "http://user-manager:3010/auth/validate-iam-policies",
+                "token_header": "Authorization",
+                "ssl_verify": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "role-manager",
+      "url": "http://user-manager:3010/roles",
+      "routes": [
+        {
+          "name": "role-manager",
+          "strip_path": true,
+          "paths": [
+            "/v1/user/roles"
+          ],
+          "plugins": [
+            {
+              "name": "custom-auth",
+              "config": {
+                "validation_endpoint": "http://user-manager:3010/auth/validate-iam-policies",
+                "token_header": "Authorization",
+                "ssl_verify": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "access-level-manager",
+      "url": "http://user-manager:3010/access-levels",
+      "routes": [
+        {
+          "name": "access-level-manager",
+          "strip_path": true,
+          "paths": [
+            "/v1/user/access-levels"
+          ],
+          "plugins": [
+            {
+              "name": "custom-auth",
+              "config": {
+                "validation_endpoint": "http://user-manager:3010/auth/validate-iam-policies",
+                "token_header": "Authorization",
+                "ssl_verify": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "auth-manager",
+      "url": "http://user-manager:3010/auth",
+      "plugins": [
+        {
+          "name": "rate-limiting",
+          "config": {
+            "second": 5,
+            "policy": "local"
+          }
+        }
+      ],
+      "routes": [
+        {
+          "name": "auth-manager",
+          "strip_path": true,
+          "paths": [
+            "/v1/auth"
+          ]
+        }
+      ]
+    }
+  ]
+}
